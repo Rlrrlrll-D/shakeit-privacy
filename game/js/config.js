@@ -355,3 +355,20 @@ export const ADMOB = {
     rewarded: 'ca-app-pub-4358554119333754/9304962104',
     interstitial: 'ca-app-pub-4358554119333754/4102792225'
 };
+
+// Реклама на устройствах Huawei (platform/hms.js): Huawei Ads через HMS Ads Kit. Пока здесь публичные ТЕСТОВЫЕ
+// идентификаторы Huawei (тестовые ролики, ничего не оплачивают). Настоящие блоки создаются в консоли Petal Ads
+// Publisher после одобрения Merchant Service. force: true — включать адаптер на любом телефоне (только для проверки)
+export const HMS_ADS = {
+    force: false,
+    rewarded: 'testx9dtjwj8hp',
+    interstitial: 'testb4znbuh3n2'
+};
+
+// Реклама AdsGram в Telegram Mini App (platform/telegram.js). Идентификаторы блоков (reward и interstitial)
+// появятся после создания платформы в partner.adsgram.ai (нужен бот и Web App, см. память проекта).
+// Блоки созданы 2026-11-14: платформа Shake It! (PlatformID 56338)
+export const ADSGRAM = {
+    rewarded: '59713',
+    interstitial: 'int-59714'
+};

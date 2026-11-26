@@ -8,6 +8,9 @@ import { createCrazyGames } from './crazygames.js';
 import { createPikabu, waitForPikabu } from './pikabu.js';
 import { createAdMob } from './admob.js';
 import { createPlaygama } from './playgama.js';
+import { createHms } from './hms.js';
+import { createTelegram } from './telegram.js';
+import { HMS_ADS } from '../config.js';
 
 const none = {
     name: 'none',
@@ -29,10 +32,16 @@ async function pick() {
         const sdk = await waitForPikabu();
         return sdk ? createPikabu(sdk) : none;
     }
+    // Telegram Mini App: скрипт Telegram WebApp подключён в <head>, реклама AdsGram
+    if (portal === 'telegram') return window.Telegram && window.Telegram.WebApp ? createTelegram(window.Telegram.WebApp) : none;
     // Playgama: Bridge SDK подключён скриптом в <head>, он уже на странице
     if (portal === 'playgama') return window.bridge ? createPlaygama(window.bridge) : none;
     // Android-приложение: реклама AdMob через плагин Capacitor
     const cap = window.Capacitor;
+    // Телефоны Huawei без сервисов Google: AdMob там не работает, реклама — Huawei Ads
+    const native = cap && cap.isNativePlatform && cap.isNativePlatform();
+    const huawei = /huawei|honor|hmscore/i.test(navigator.userAgent) || HMS_ADS.force;
+    if (native && huawei && window.HMSAds && window.HMSRewardAd && window.HMSInterstitialAd) return createHms();
     const admob = cap && cap.isNativePlatform && cap.isNativePlatform() && cap.Plugins && cap.Plugins.AdMob;
     if (admob) return createAdMob(admob);
     const cg = window.CrazyGames && window.CrazyGames.SDK;
@@ -84,9 +93,14 @@ export const platform = {
         }
     },
 
-    // Загрузка закончилась, дальше игрок
-    loadingStop() {
-        safe(() => adapter.loadingStop());
+    // Загрузка закончилась, дальше игрок. Площадка может ещё показывать ролик загрузки (Пикабу) —
+    // тогда промис закончится, когда игрок его закроет
+    async loadingStop() {
+        try {
+            await adapter.loadingStop();
+        } catch (e) {
+            // Сбой площадки не мешает начать игру
+        }
     },
 
     // Активная игра началась или продолжилась. Вызывать только на настоящем переходе: фокус окна SDK

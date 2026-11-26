@@ -24,8 +24,8 @@ export class BootScene extends Phaser.Scene {
         // Обе части шрифта (латиница и кириллица); если что-то пошло не так — не ждём дольше 2 с
         const font = Promise.all(['Aa', 'Аа'].map((text) => document.fonts.load(`40px ${FONT_FAMILY}`, text)));
         const timeout = new Promise((resolve) => setTimeout(resolve, 2000));
-        Promise.race([font, timeout]).catch(() => {}).then(() => {
-            platform.loadingStop();
+        // Карта (и её музыка) — после ролика загрузки, если площадка его показывает
+        Promise.race([font, timeout]).catch(() => {}).then(() => platform.loadingStop()).then(() => {
             this.scene.start('LevelSelect');
         });
     }

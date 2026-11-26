@@ -8,6 +8,7 @@
 // быть несколько, а площадка принимает не больше 100 flush за 5 минут — отсюда пауза FLUSH_DELAY.
 const SDK_WAIT = 5;          // с: сколько ждём загрузку скрипта SDK (он подключён с async)
 const FLUSH_DELAY = 4;       // с тишины после записи, через которые подтверждаем сохранение на сервере
+const PRELOADER_MAX = 60;    // с: дольше ролика при загрузке не ждём, даже если SDK так и не ответил
 
 export async function waitForPikabu(timeout = SDK_WAIT) {
     const deadline = Date.now() + timeout * 1000;
@@ -21,6 +22,20 @@ export async function waitForPikabu(timeout = SDK_WAIT) {
 export function createPikabu(PkbSDK) {
     let sdk = null;
     let timer = 0;
+    let preloader = Promise.resolve();   // Ролик при загрузке; игра стартует после его закрытия
+
+    // Ролик при загрузке (https://games.pikabu.ru/sdk/docs/sdk/ads): только на телефонах и только до
+    // gameStarted(), идёт параллельно с загрузкой ресурсов, закрыть его можно сразу. Любой отказ — без ролика
+    const showPreloader = async () => {
+        try {
+            const ad = sdk.ads && sdk.ads.preloader;
+            if (!ad || ad.isSupported === false) return;
+            if (!(await ad.canShow())) return;
+            await ad.show();
+        } catch (e) {
+            // NOT_SUPPORTED, блокировщик, нет рекламы — играем без ролика
+        }
+    };
 
     // Подтверждение записи на сервер: откладываем, пока идут новые записи
     const scheduleFlush = () => {
@@ -38,6 +53,7 @@ export function createPikabu(PkbSDK) {
             // Сохранение с другого устройства или вкладки ломает запись до перезагрузки игры — не наш случай,
             // но без обработчика ошибка ушла бы в консоль молча
             sdk.on('storageSaveError', (reason) => console.warn('Пикабу: сохранение не прошло —', reason));
+            preloader = showPreloader();
         },
 
         // Прогресс и монеты живут в аккаунте игрока; у гостя — локально, и переносятся при входе
@@ -56,7 +72,10 @@ export function createPikabu(PkbSDK) {
 
         loadingStart() {},
 
-        loadingStop() {
+        // Ресурсы загружены: ждём, пока игрок закроет ролик загрузки, и только потом сообщаем о старте
+        async loadingStop() {
+            const limit = new Promise((resolve) => setTimeout(resolve, PRELOADER_MAX * 1000));
+            await Promise.race([preloader, limit]);
             sdk.gameStarted();
         },
 

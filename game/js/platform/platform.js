@@ -10,6 +10,8 @@ import { createAdMob } from './admob.js';
 import { createPlaygama } from './playgama.js';
 import { createHms } from './hms.js';
 import { createTelegram } from './telegram.js';
+import { createYandex } from './yandex.js';
+import { FLAVOR } from '../flavor.js';
 import { HMS_ADS } from '../config.js';
 
 const none = {
@@ -41,6 +43,11 @@ async function pick() {
     // Телефоны Huawei без сервисов Google: AdMob там не работает, реклама — Huawei Ads
     const native = cap && cap.isNativePlatform && cap.isNativePlatform();
     const huawei = /huawei|honor|hmscore/i.test(navigator.userAgent) || HMS_ADS.force;
+    // Сборка для RuStore: реклама Яндекса (AdMob в России не показывает рекламу)
+    if (native && FLAVOR === 'rustore' && cap.isPluginAvailable && cap.isPluginAvailable('YandexAds')) {
+        const yandex = (cap.Plugins && cap.Plugins.YandexAds) || cap.registerPlugin('YandexAds');
+        return createYandex(yandex);
+    }
     if (native && huawei && window.HMSAds && window.HMSRewardAd && window.HMSInterstitialAd) return createHms();
     const admob = cap && cap.isNativePlatform && cap.isNativePlatform() && cap.Plugins && cap.Plugins.AdMob;
     if (admob) return createAdMob(admob);

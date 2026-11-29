@@ -356,6 +356,14 @@ export const ADMOB = {
     interstitial: 'ca-app-pub-4358554119333754/4102792225'
 };
 
+// Реклама Яндекса в сборке для RuStore (platform/yandex.js, FLAVOR = 'rustore'). Блоки созданы 2026-11-29
+// в partner.yandex.ru: приложение Shake It! (ID 20535188). Пока приложение в «тестовом статусе» — активируется
+// после добавления ссылки на карточку в RuStore. Демо-блоки для проверки: demo-rewarded-yandex / demo-interstitial-yandex
+export const YANDEX_ADS = {
+    rewarded: 'R-M-20535188-2',      // «Двойные монеты»
+    interstitial: 'R-M-20535188-1'   // «Между уровнями»
+};
+
 // Реклама на устройствах Huawei (platform/hms.js): Huawei Ads через HMS Ads Kit. Пока здесь публичные ТЕСТОВЫЕ
 // идентификаторы Huawei (тестовые ролики, ничего не оплачивают). Настоящие блоки создаются в консоли Petal Ads
 // Publisher после одобрения Merchant Service. force: true — включать адаптер на любом телефоне (только для проверки)

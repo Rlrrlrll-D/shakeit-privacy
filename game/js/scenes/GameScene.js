@@ -209,12 +209,16 @@ export class GameScene extends Phaser.Scene {
             this.tweens.add({ targets: hint, alpha: 1, delay: 500, duration: 250 });
             parts.push(hint);
         }
-        const tip = levelBeat(level) ? t('beatTip') : '';
+        // Телефон, а датчик молчит (страница площадки не пускает игру к акселерометру, как во фрейме Пикабу):
+        // трясти бесполезно, работает палец — говорим об этом сразу, вместо подсказки про ритм
+        const tip = this.noSensor() ? t('noSensorTip') : levelBeat(level) ? t('beatTip') : '';
         if (tip) {
-            const rhythmHint = this.add.text(cx, y + (subtitle ? 140 : 95), tip, {
-                font: uiFont(24), color: this.hintColor, ...softShadow()
-            }).setOrigin(0.5).setDepth(UI_DEPTH).setAlpha(0);
-            fitWidth(rhythmHint, room(y + (subtitle ? 140 : 95)));
+            const tipY = y + (subtitle ? 140 : 95) - 14;   // Верх строки: одна строка стоит там же, где раньше
+            // Подсказка про палец — в две строки (перенос задан в тексте), а не ужата до нечитаемого кегля
+            const rhythmHint = this.add.text(cx, tipY, tip, {
+                font: uiFont(24), color: this.hintColor, align: 'center', lineSpacing: 4, ...softShadow()
+            }).setOrigin(0.5, 0).setDepth(UI_DEPTH).setAlpha(0);
+            fitWidth(rhythmHint, room(tipY));
             this.tweens.add({ targets: rhythmHint, alpha: 1, delay: 650, duration: 250 });
             parts.push(rhythmHint);
         }
@@ -623,9 +627,15 @@ export class GameScene extends Phaser.Scene {
             this.sfx.duck(true);
         }
 
-        this.statusText.setText(t('shake')).setColor(this.hintColor).setScale(0.3).setAlpha(1);
+        this.statusText.setText(t(this.shake.pointerActive() ? 'shakePointer' : 'shake')).setColor(this.hintColor).setScale(0.3).setAlpha(1);
         this.tweens.add({ targets: this.statusText, scale: 1, duration: 260, ease: 'Back.Out' });
         this.tweens.add({ targets: this.statusText, alpha: 0, scale: 1.4, delay: 900, duration: 400 });
+    }
+
+    // Сенсорный экран без замеров датчика: играют пальцем (ShakeInput переключился на pointer)
+    noSensor() {
+        const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+        return touch && this.shake.pointerActive();
     }
 
     update(time, deltaMs) {

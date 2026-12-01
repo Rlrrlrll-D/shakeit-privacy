@@ -120,17 +120,24 @@ export class ShakeInput {
                 return;     // Запрещено политикой страницы — остаётся палец
             }
             let lastTime = 0;
+            // Chrome округляет показания до 0,1 м/с² и присылает новое, только когда оно изменилось: у лежащего
+            // телефона замеров нет секундами. Поэтому «датчик жив» — это активированный датчик без ошибки,
+            // а не свежий замер (иначе на столе включался бы ввод пальцем с подсказкой «води пальцем»)
+            sensor.addEventListener('activate', () => { this.sensorLive = true; });
             sensor.addEventListener('reading', () => {
                 if (this.motionEvents > 0 || this.source === 'native' || this.preferPointer) return;
                 if (sensor.x == null) return;
+                this.sensorLive = true;
                 const now = sensor.timestamp;   // мс, та же шкала, что у performance.now
-                const dt = lastTime ? (now - lastTime) / 1000 : 0;
+                // После тишины (телефон лежал) первый интервал огромный — режем, как кадр у pointer-ввода
+                const dt = lastTime ? Math.min((now - lastTime) / 1000, this.p.maxDt) : 0;
                 lastTime = now;
                 this.sensorTime = performance.now() / 1000;
                 this.source = 'sensor';
                 this.detector.addSample(sensor.x, sensor.y, sensor.z, dt, now / 1000);
             });
-            sensor.addEventListener('error', () => {});   // Нет доступа или датчика — играем пальцем
+            // Нет доступа или датчика — играем пальцем
+            sensor.addEventListener('error', () => { this.sensorLive = false; });
             try {
                 sensor.start();
             } catch (e) {
@@ -151,7 +158,9 @@ export class ShakeInput {
     // Мышь и палец заменяют датчик, когда датчика нет: на компьютере всегда, на телефоне — если он молчит
     pointerActive() {
         if (!this.pointer || this.source === 'native') return false;
-        return this.preferPointer || now() - this.sensorTime > this.p.sensorSilence;
+        if (this.preferPointer) return true;
+        if (this.sensorLive) return false;    // Accelerometer активен: молчит, только пока телефон неподвижен
+        return now() - this.sensorTime > this.p.sensorSilence;
     }
 
     // Замеры «шейкера в руке» с частотой датчика, не кадра: тот же конвейер детектора, что и с телефона.

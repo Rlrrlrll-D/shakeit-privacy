@@ -3,7 +3,8 @@ import { PointerShake } from './PointerShake.js';
 
 // Источники данных для детектора тряски, по приоритету:
 //  1. native       — пакеты замеров ~200 Гц от Android (ShakeSensorBridge.java);
-//  2. devicemotion — стандартное событие браузера (мобильный браузер, ~60 Гц);
+//  2. devicemotion — стандартное событие браузера (мобильный браузер, ~60 Гц); если во фрейме площадки
+//     оно молчит — тот же акселерометр через Generic Sensor API (attachSensorFallback);
 //  3. pointer      — мышь или палец: зажать и водить, шейкер следует за курсором (PointerShake). Включается
 //                    там, где датчика нет: на компьютере сразу, на телефоне — если датчик молчит дольше
 //                    sensorSilence (закрыт политикой страницы, iOS без разрешения);
@@ -84,11 +85,13 @@ export class ShakeInput {
 
     attachDeviceMotion() {
         let lastTime = 0;
+        this.motionEvents = 0;
         window.addEventListener('devicemotion', (event) => {
             if (this.source === 'native' || this.preferPointer) return;
             const a = event.accelerationIncludingGravity || event.acceleration;
             if (!a || a.x == null) return;
 
+            this.motionEvents++;
             this.sensorTime = performance.now() / 1000;
             const now = event.timeStamp;
             const dt = lastTime ? (now - lastTime) / 1000 : 0;
@@ -97,6 +100,43 @@ export class ShakeInput {
             this.source = 'devicemotion';
             this.detector.addSample(a.x, a.y, a.z, dt, now / 1000);
         });
+        this.attachSensorFallback();
+    }
+
+    // Площадки встраивают игру во фрейм чужого домена, и там Chrome может не слать devicemotion, хотя
+    // акселерометр фрейму разрешён. Проверено на Пикабу 01.12.2026 (Galaxy S21, Chrome): devicemotion — 0,
+    // а Generic Sensor Accelerometer — ~25 замеров в секунду. Если devicemotion молчит, читаем тот же датчик
+    // через Accelerometer: оси и знаки у него те же, что у accelerationIncludingGravity (сверено на том же
+    // телефоне), так что детектор получает привычные замеры. Как только пришёл devicemotion — фолбэк молчит
+    attachSensorFallback() {
+        const Sensor = window.Accelerometer;
+        if (typeof Sensor !== 'function') return;
+        setTimeout(() => {
+            if (this.motionEvents > 0 || this.source === 'native' || this.preferPointer) return;
+            let sensor;
+            try {
+                sensor = new Sensor({ frequency: 60 });
+            } catch (e) {
+                return;     // Запрещено политикой страницы — остаётся палец
+            }
+            let lastTime = 0;
+            sensor.addEventListener('reading', () => {
+                if (this.motionEvents > 0 || this.source === 'native' || this.preferPointer) return;
+                if (sensor.x == null) return;
+                const now = sensor.timestamp;   // мс, та же шкала, что у performance.now
+                const dt = lastTime ? (now - lastTime) / 1000 : 0;
+                lastTime = now;
+                this.sensorTime = performance.now() / 1000;
+                this.source = 'sensor';
+                this.detector.addSample(sensor.x, sensor.y, sensor.z, dt, now / 1000);
+            });
+            sensor.addEventListener('error', () => {});   // Нет доступа или датчика — играем пальцем
+            try {
+                sensor.start();
+            } catch (e) {
+                // то же самое: остаётся ввод пальцем
+            }
+        }, this.p.sensorSilence * 1000);
     }
 
     attachPointer() {
